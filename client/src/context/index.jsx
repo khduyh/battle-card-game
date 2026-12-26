@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { ABI, ADDRESS } from '../contract';
 import { createEventListeners } from "./createEventListener";
 import { GetParams } from "../utils/onboard";
+import { readViaRpc } from './readViaRpc';
 
 const GlobalConext = createContext();
 
@@ -53,12 +54,19 @@ export const GlobalConextProvider = ({ children }) => {
 
     //*Set the wallet address to the state
   const updateCurrentWalletAddress = async() => {
+    if(!window.ethereum) return;
+
     const accounts = await window.ethereum.request({
         method: 'eth_accounts'
         // method: 'eth_requestAccounts'
     });
 
-    if(accounts) setWalletAddress(accounts[0]);
+    setWalletAddress(accounts?.[0] || '');
+  }
+
+  const connectWallet = async() => {
+    await window.ethereum.request({ method: 'eth_requestAccounts' });
+    await updateCurrentWalletAddress();
   }
 
   useEffect(() => {
@@ -71,14 +79,17 @@ export const GlobalConextProvider = ({ children }) => {
     const setSmartContractAndProvider = async() => {
       const web3Modal =  new Web3Modal();
       const connection = await web3Modal.connect();
-      const newProvider = new ethers.providers.Web3Provider(connection);
+      const newProvider = new ethers.providers.Web3Provider(readViaRpc(connection));
       const signer = newProvider.getSigner();
       const newContract = new ethers.Contract(ADDRESS, ABI, signer);
 
       setProvider(newProvider);
       setContract(newContract);
+      await updateCurrentWalletAddress();
     }
     setSmartContractAndProvider();
+    // connect again if the wallet is unlocked or approved after the page loaded
+    window?.ethereum?.on('accountsChanged', setSmartContractAndProvider);
   }, []);
 
   useEffect(() => {
@@ -87,7 +98,7 @@ export const GlobalConextProvider = ({ children }) => {
         navigate, contract, provider, walletAddress, setShowAlert, setUpdateGameData, player1Ref, player2Ref,
       })
     }
-  }, [contract, step]);
+  }, [contract, step, walletAddress]);
 
   useEffect(() => {
     if(showAlert?.status) {
@@ -102,7 +113,8 @@ export const GlobalConextProvider = ({ children }) => {
   //*Handle error messages
   useEffect(() => {
     if(errorMessage) {
-      const parsedErrorMaessage = errorMessage?.reason?.slice('execution reverted: '.length).slice(0, -1);
+      const reason = errorMessage?.reason || errorMessage?.data?.message || errorMessage?.message;
+      const parsedErrorMaessage = reason?.replace('execution reverted: ', '');
 
       if(parsedErrorMaessage) {
         setShowAlert({
@@ -124,7 +136,7 @@ export const GlobalConextProvider = ({ children }) => {
 
       fetchedBattles.forEach((battle) => {
         if(battle.players.find((player) => player.toLowerCase() === walletAddress.toLowerCase())) {
-          if(battle.winner.startsWith('0x00')) {
+          if(battle.battleStatus !== 2) {
             activeBattle = battle;
           }
         }
@@ -134,11 +146,11 @@ export const GlobalConextProvider = ({ children }) => {
     }
 
     if(contract) fetchGameData();
-  }, [contract, updateGameData]);
+  }, [contract, updateGameData, walletAddress]);
 
   return (
     <GlobalConext.Provider value={{
-      contract, walletAddress, showAlert, setShowAlert, battleName, setBattleName, gameData, battleGround, setBattleGround, errorMessage, setErrorMessage, player1Ref, player2Ref, updateCurrentWalletAddress
+      contract, walletAddress, showAlert, setShowAlert, battleName, setBattleName, gameData, battleGround, setBattleGround, errorMessage, setErrorMessage, player1Ref, player2Ref, connectWallet
     }}>
       {children}
     </GlobalConext.Provider>

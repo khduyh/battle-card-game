@@ -4,8 +4,8 @@ function isEthereum() {
   return false;
 }
 
-function getChainID() {
-  if (isEthereum())  return parseInt(window.ethereum.chainId, 16);
+async function getChainID() {
+  if (isEthereum())  return parseInt(await window.ethereum.request({ method: 'eth_chainId' }), 16);
   
   return 0;
 }
@@ -23,7 +23,7 @@ async function handleConnection(accounts) {
 async function requestAccount() {
   let currentAccount = 0x0;
 
-  if (isEthereum() && getChainID() !== 0) {
+  if (isEthereum()) {
     let accounts = await window.ethereum.request({ method: 'eth_accounts' });
     accounts = await handleConnection(accounts);
     currentAccount = accounts[0];
@@ -77,7 +77,7 @@ export const GetParams = async () => {
 
   response.account = currentAccount;
 
-  if (getChainID() !== 43113) {
+  if (await getChainID() !== 43113) {
     response.step = 2;
 
     return response;

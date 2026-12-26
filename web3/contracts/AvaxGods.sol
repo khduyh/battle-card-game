@@ -59,6 +59,8 @@ contract AVAXGods is ERC1155, Ownable, ERC1155Supply {
   mapping(address => uint256) public playerTokenInfo; // Mapping of player addresses to player token index in the gameTokens array
   mapping(string => uint256) public battleInfo; // Mapping of battle name to battle index in the battles array
 
+  mapping(address => bool) private hasPendingBattle; // Creator is still waiting for an opponent
+
   Player[] public players; // Array of players
   GameToken[] public gameTokens; // Array of game tokens
   Battle[] public battles; // Array of battles
@@ -218,6 +220,8 @@ contract AVAXGods is ERC1155, Ownable, ERC1155Supply {
   function createBattle(string memory _name) external returns (Battle memory) {
     require(isPlayer(msg.sender), "Please Register Player First"); // Require that the player is registered
     require(!isBattle(_name), "Battle already exists!"); // Require battle with same name should not exist
+    require(!getPlayer(msg.sender).inBattle, "Already in battle");
+    require(!hasPendingBattle[msg.sender], "You already have a pending battle");
 
     bytes32 battleHash = keccak256(abi.encode(_name));
     
@@ -233,6 +237,7 @@ contract AVAXGods is ERC1155, Ownable, ERC1155Supply {
     uint256 _id = battles.length;
     battleInfo[_name] = _id;
     battles.push(_battle);
+    hasPendingBattle[msg.sender] = true;
     
     return _battle;
   }
@@ -245,6 +250,8 @@ contract AVAXGods is ERC1155, Ownable, ERC1155Supply {
     require(_battle.battleStatus == BattleStatus.PENDING, "Battle already started!"); // Require that battle has not started
     require(_battle.players[0] != msg.sender, "Only player two can join a battle"); // Require that player 2 is joining the battle
     require(!getPlayer(msg.sender).inBattle, "Already in battle"); // Require that player is not already in a battle
+    require(!hasPendingBattle[msg.sender], "You already have a pending battle");
+    hasPendingBattle[_battle.players[0]] = false;
     
     _battle.battleStatus = BattleStatus.STARTED;
     _battle.players[1] = msg.sender;
@@ -442,6 +449,11 @@ contract AVAXGods is ERC1155, Ownable, ERC1155Supply {
   /// @param _battle battle; taken from attackOrDefend function
   function _endBattle(address battleEnder, Battle memory _battle) internal returns (Battle memory) {
     require(_battle.battleStatus != BattleStatus.ENDED, "Battle already ended"); // Require that battle has not ended
+
+    // Cancelling a battle nobody joined frees its creator
+    if (_battle.battleStatus == BattleStatus.PENDING) {
+      hasPendingBattle[_battle.players[0]] = false;
+    }
 
     _battle.battleStatus = BattleStatus.ENDED;
     _battle.winner = battleEnder;

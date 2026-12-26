@@ -8,6 +8,7 @@ import { PageHOC, CustomButton, CustomInput, GameLoad } from '../components';
 const CreateBattle = () => {
   const { contract, battleName, setBattleName, gameData, setErrorMessage } = useGlobalContext();
   const [waitBattle, setWaitBattle] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const navigate = useNavigate();
 
   useEffect (() => {
@@ -22,9 +23,7 @@ const CreateBattle = () => {
     if(!battleName || !battleName.trim()) return null;
 
     try {
-      await contract.createBattle(battleName, {
-        gasLimit: 200000
-      });
+      await contract.createBattle(battleName);
 
       setWaitBattle(true);
     } catch (error) {
@@ -32,9 +31,25 @@ const CreateBattle = () => {
     }
   }
 
+  const handleCancel = async () => {
+    if(cancelling) return;
+    setCancelling(true);
+
+    try {
+      const tx = await contract.quitBattle(gameData?.activeBattle?.name || battleName);
+      await tx.wait();
+
+      setWaitBattle(false);
+    } catch (error) {
+      setErrorMessage(error);
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   return (
     <>
-      {waitBattle && <GameLoad />}
+      {waitBattle && <GameLoad handleCancel={handleCancel} cancelling={cancelling} />}
 
       <div className='flex flex-col mb-5'>
         <CustomInput 

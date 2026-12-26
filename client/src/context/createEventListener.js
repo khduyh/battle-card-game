@@ -24,12 +24,14 @@ const getCoords = (cardRef) => {
 const emptyAccount = '0x0000000000000000000000000000000000000000';
 
 export const createEventListeners = ({ navigate, contract, provider, walletAddress, setShowAlert, setUpdateGameData, player1Ref, player2Ref }) => {
+  const isMe = (address) => !!walletAddress && address.toLowerCase() === walletAddress.toLowerCase();
+
   const NewPlayerEventFilter = contract.filters.NewPlayer();
 
   AddNewEvent(NewPlayerEventFilter, provider, ({ args }) => {
     console.log('New player created!', args);
 
-    if(walletAddress === args.owner) {
+    if(isMe(args.owner)) {
       setShowAlert({
         status: true,
         type: 'success',
@@ -42,7 +44,7 @@ export const createEventListeners = ({ navigate, contract, provider, walletAddre
   AddNewEvent(NewGameTokenEventFilter, provider, ({ args }) => {
     console.log('New game token created!', args);
 
-    if(walletAddress.toLowerCase() === args.toLowerCase()) {
+    if(isMe(args.owner)) {
       setShowAlert({
         status: true,
         type: 'success',
@@ -58,7 +60,7 @@ export const createEventListeners = ({ navigate, contract, provider, walletAddre
   AddNewEvent(NewBattleEventFilter, provider, ({ args }) => {
     console.log('New battle started!', args, walletAddress);
 
-    if(walletAddress.toLowerCase() === args.player1.toLowerCase() || walletAddress.toLowerCase() === args.player2.toLowerCase()) {
+    if(isMe(args.player1) || isMe(args.player2)) {
       navigate(`/battle/${args.battleName}`)
     }
 
@@ -79,9 +81,9 @@ export const createEventListeners = ({ navigate, contract, provider, walletAddre
 
     for (let i = 0; i < args.damagedPlayers.length; i += 1) {
       if (args.damagedPlayers[i] !== emptyAccount) {
-        if (args.damagedPlayers[i] === walletAddress) {
+        if (isMe(args.damagedPlayers[i])) {
           sparcle(getCoords(player1Ref));
-        } else if (args.damagedPlayers[i] !== walletAddress) {
+        } else {
           sparcle(getCoords(player2Ref));
         }
       } else {
@@ -98,12 +100,16 @@ export const createEventListeners = ({ navigate, contract, provider, walletAddre
   AddNewEvent(BattleEndedEventFilter, provider, ({ args }) => {
     console.log('Battle ended!', args, walletAddress);
 
-    if(walletAddress.toLowerCase() === args.winner.toLowerCase()) {
+    if(args.winner === emptyAccount) {
+      // nobody joined: the creator cancelled, this is not a defeat
+      if(isMe(args.loser)) setShowAlert({ status: true, type: 'info', message: 'Battle cancelled' });
+    } else if(isMe(args.winner)) {
       setShowAlert({ status: true, type: 'success', message: 'You won!' })
-    } else if (walletAddress.toLowerCase() === args.loser.toLowerCase()) {
+    } else if (isMe(args.loser)) {
       setShowAlert({ status: true, type: 'failure', message: 'You lost!' })
     }
 
-    navigate('/create-battle');
+    setUpdateGameData((prevUpdateGameData) => prevUpdateGameData + 1);
+    if(isMe(args.winner) || isMe(args.loser)) navigate('/create-battle');
   });
 }

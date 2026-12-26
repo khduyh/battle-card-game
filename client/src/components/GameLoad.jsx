@@ -5,12 +5,17 @@ import { useGlobalContext } from '../context';
 import { player01, player02 } from '../assets';
 import styles from '../styles';
 
-const GameLoad = () => {
+const GameLoad = ({ handleCancel, cancelling }) => {
   const { walletAddress } = useGlobalContext();
   const navigate = useNavigate();
   return (
     <div className={`${styles.flexBetween} ${styles.gameLoadContainer}`}>
-      <div className={styles.gameLoadBtnBox}>
+      <div className={`${styles.gameLoadBtnBox} gap-4`}>
+        <CustomButton 
+          title={cancelling ? "Cancelling..." : "Cancel Battle"}
+          handleClick={handleCancel}
+          restStyles="mt-6"
+        />
         <CustomButton 
           title="Choose Battleground"
           handleClick={() => navigate('/battleground')}

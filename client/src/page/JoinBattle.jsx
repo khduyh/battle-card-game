@@ -17,9 +17,7 @@ const JoinBattle = () => {
     setBattleName(battleName);
 
     try {
-      await contract.joinBattle(battleName, {
-        gasLimit: 200000
-      });
+      await contract.joinBattle(battleName);
 
       setShowAlert({ status: true, type: 'success', message: `Joining ${battleName}`})
     } catch (error) {
@@ -33,7 +31,7 @@ const JoinBattle = () => {
 
       <div className={styles.joinContainer}>
         {gameData.pendingBattles.length 
-          ? gameData.pendingBattles.filter((battle) => !battle.players.includes(walletAddress)).map((battle, index) => (
+          ? gameData.pendingBattles.filter((battle) => !battle.players.some((player) => player.toLowerCase() === walletAddress.toLowerCase())).map((battle, index) => (
             <div
               key={battle.name + index}
               className={styles.flexBetween}

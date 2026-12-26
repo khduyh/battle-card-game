@@ -13,9 +13,7 @@ const Home = () => {
       const playerExists = await contract.isPlayer(walletAddress);
 
       if(!playerExists) {
-        await contract.registerPlayer(playerName, playerName, {
-          gasLimit: 200000
-        });
+        await contract.registerPlayer(playerName, playerName);
 
         setShowAlert({
           status: true,
@@ -38,12 +36,14 @@ const Home = () => {
       if(playerExists && playerTokenExists) navigate('/create-battle')
     }
 
-    if(contract) checkForPlayerToken();
-  }, [contract]);
+    if(contract && walletAddress) checkForPlayerToken();
+  }, [contract, walletAddress]);
 
   useEffect(() => {
-    if(gameData.activeBattle) {
+    if(gameData.activeBattle?.battleStatus === 1) {
       navigate(`/battle/${gameData.activeBattle.name}`);
+    } else if(gameData.activeBattle) {
+      navigate('/create-battle');
     }
   }, [gameData]);
 
